@@ -73,10 +73,6 @@ const config: Config = {
   tagline: "A Programming Language For The People",
   favicon: "img/mux-logo.png",
 
-  future: {
-    v4: true,
-  },
-
   markdown: {
     parseFrontMatter: async ({ fileContent }) => parseFrontMatter(fileContent),
   },
