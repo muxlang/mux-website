@@ -36,13 +36,18 @@ current instant cannot be represented by a signed Mux integer.
 - `datetime.format(int ts, string pattern) returns result<string, DateTimeError>` for UTC output
 - `datetime.format_local(int ts, string pattern) returns result<string, DateTimeError>` for local timezone output
 
-Format patterns use chrono `strftime` tokens:
+Format patterns use [Jiff strftime directives](https://docs.rs/jiff/latest/jiff/fmt/strtime/index.html):
 
 - `%A` full weekday name
 - `%a` abbreviated weekday name
 - `%B` full month name
 - `%b` abbreviated month name
 - `%Y-%m-%d %H:%M:%S` date and time
+- `%z` numeric UTC offset, or `%:z` with a colon
+- `%Z` timezone name for UTC or local datetime output
+- `%+` RFC 3339 timestamp
+
+Unsupported directives return an error.
 
 ## Sleep
 
@@ -55,8 +60,17 @@ Both functions block at the call site and return `err` for negative durations.
 
 `datetime.parse_timestamp(string)` accepts an RFC 3339 timestamp, including a
 numeric timezone offset, and returns Unix seconds. `datetime.format_timestamp`
-emits a normalized UTC timestamp. Invalid input and out-of-range timestamps
-are returned as errors; parser and format-pattern inputs must be valid UTF-8.
+emits a normalized UTC timestamp. Seconds are required. Fractions use a decimal
+point, numeric offsets use hours and minutes, and leap seconds return an error.
+Bracketed zone annotations belong to `ZonedDateTime` input. Invalid input and
+out-of-range timestamps return errors; parser and format-pattern inputs must
+be valid UTF-8.
+
+Calendar dates support years -9999 through 9999. Negative years use the
+ISO 8601 signed six-digit form, for example `-000001-01-02`. Timestamp parsers
+also accept that form so values produced by `to_string()` can be parsed again.
+Timestamp values range from `-009999-01-02T01:59:59Z` through
+`9999-12-30T22:00:00.999999999Z`; conversions outside that range return errors.
 
 ## HTTP dates
 
@@ -81,7 +95,7 @@ explicit `from_*` or `parse` function.
   `weekday`, `to_string`, `format(pattern)`, and `add_days` inspect or produce
   checked dates.
 - `datetime.Time.new()` defaults to midnight; `Time.from_parts(hour, minute,
-second, nanosecond)` and `Time.parse(string)` preserve nanoseconds. `format`
+  second, nanosecond)` and `Time.parse(string)` preserve nanoseconds. `format`
   accepts a validated caller-supplied strftime pattern.
 - `datetime.DateTime.new()` defaults to the Unix epoch; `DateTime.now()`,
   `from_timestamp(seconds, nanoseconds)`, `from_date_time`, and
