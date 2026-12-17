@@ -1,7 +1,7 @@
-import fs from 'node:fs';
-import { load as loadYaml } from 'js-yaml';
-import type { DocFile } from './crawl';
-import { sectionForDocId } from './sidebarSections';
+import fs from "node:fs";
+import { load as loadYaml } from "js-yaml";
+import type { DocFile } from "./crawl";
+import { sectionForDocId } from "./sidebarSections";
 
 export interface ExtractedDoc {
   docId: string;
@@ -9,12 +9,10 @@ export interface ExtractedDoc {
   docPath: string;
   title: string;
   section: string;
-  /** Stable compiler diagnostic codes mentioned by this document. */
-  codes: string[];
   content: string;
 }
 
-function extractDiagnosticCodes(content: string): string[] {
+export function extractDiagnosticCodes(content: string): string[] {
   return [...new Set(content.match(/\b[EW]\d{4}\b/g) ?? [])].sort((left, right) =>
     left.localeCompare(right),
   );
@@ -28,7 +26,7 @@ function parseFrontMatter(raw: string): { frontMatter: Record<string, unknown>; 
 
   try {
     const parsed = loadYaml(match[1]);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return {
         frontMatter: parsed as Record<string, unknown>,
         content: raw.slice(match[0].length).trim(),
@@ -42,7 +40,7 @@ function parseFrontMatter(raw: string): { frontMatter: Record<string, unknown>; 
 }
 
 function deriveTitle(docId: string, frontMatter: Record<string, unknown>, content: string): string {
-  if (typeof frontMatter.title === 'string' && frontMatter.title.trim()) {
+  if (typeof frontMatter.title === "string" && frontMatter.title.trim()) {
     return frontMatter.title.trim();
   }
 
@@ -51,22 +49,22 @@ function deriveTitle(docId: string, frontMatter: Record<string, unknown>, conten
     return headingMatch[1].trim();
   }
 
-  const lastSegment = docId.split('/').pop() ?? docId;
+  const lastSegment = docId.split("/").pop() ?? docId;
   return lastSegment
-    .split('-')
+    .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+    .join(" ");
 }
 
 function docPathForId(docId: string): string {
-  if (docId === 'index') {
-    return '/docs/';
+  if (docId === "index") {
+    return "/docs/";
   }
   return `/docs/${docId}/`;
 }
 
 export function extractDoc(file: DocFile): ExtractedDoc {
-  const raw = fs.readFileSync(file.absPath, 'utf8');
+  const raw = fs.readFileSync(file.absPath, "utf8");
   const { frontMatter, content } = parseFrontMatter(raw);
   const title = deriveTitle(file.docId, frontMatter, content);
 
@@ -75,7 +73,6 @@ export function extractDoc(file: DocFile): ExtractedDoc {
     docPath: docPathForId(file.docId),
     title,
     section: sectionForDocId(file.docId),
-    codes: extractDiagnosticCodes(content),
     content,
   };
 }

@@ -25,13 +25,13 @@ interface Section {
 }
 
 function splitIntoSections(content: string): Section[] {
-  const lines = content.split('\n');
+  const lines = content.split("\n");
   const sections: Section[] = [];
   let currentHeading: string | null = null;
   let currentLines: string[] = [];
 
   const flush = () => {
-    const text = currentLines.join('\n').trim();
+    const text = currentLines.join("\n").trim();
     if (text) {
       sections.push({ heading: currentHeading, text });
     }
@@ -52,9 +52,9 @@ function splitIntoSections(content: string): Section[] {
 }
 
 function splitOversizedSection(section: Section): Section[] {
-  const paragraphs = section.text.split(/\n{2,}/);
+  const paragraphs = section.text.split(/\n{2,}/).flatMap(splitOversizedParagraph);
   const result: Section[] = [];
-  let buffer = '';
+  let buffer = "";
 
   for (const paragraph of paragraphs) {
     const candidate = buffer ? `${buffer}\n\n${paragraph}` : paragraph;
@@ -70,6 +70,29 @@ function splitOversizedSection(section: Section): Section[] {
   }
 
   return result;
+}
+
+function splitOversizedParagraph(paragraph: string): string[] {
+  if (paragraph.length <= MAX_CHARS) return [paragraph];
+
+  const lines = paragraph.split("\n");
+  const isTable =
+    lines.length > 2 && /^\s*\|/.test(lines[0]) && /^\s*\|[\s|:-]+\|\s*$/.test(lines[1]);
+  const header = isTable ? lines.slice(0, 2).join("\n") : "";
+  const parts: string[] = [];
+  let buffer = header;
+
+  for (const line of lines.slice(isTable ? 2 : 0)) {
+    const candidate = buffer ? `${buffer}\n${line}` : line;
+    if (candidate.length > MAX_CHARS && buffer !== header) {
+      parts.push(buffer);
+      buffer = header ? `${header}\n${line}` : line;
+    } else {
+      buffer = candidate;
+    }
+  }
+  if (buffer) parts.push(buffer);
+  return parts;
 }
 
 export function chunkContent(content: string): Chunk[] {

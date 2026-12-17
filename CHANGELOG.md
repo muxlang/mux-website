@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document the date/time formats, ranges, and timezone behavior shipped with
   the Jiff runtime in compiler v0.16.0.
 
+### Fixed
+
+- Split long documentation tables into searchable chunks so diagnostic codes
+  near the end of the registry can be found by the assistant.
+
 ## 2026-12-16
 
 ### Fixed
