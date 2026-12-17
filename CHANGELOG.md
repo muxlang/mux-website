@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   near the end of the registry can be found by the assistant.
 - Retry diagnostic searches with the code and message when a pasted compiler
   error has no exact code match in the first search.
+- Deploy the production documentation assistant with the validated index and
+  website so search fixes reach the live service.
 
 ## 2026-12-16
 

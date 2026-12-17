@@ -76,8 +76,13 @@ MUX_AI_API_URL=http://localhost:8787 npm start
 
 ## Deploying
 
-Deploys are manual and local only - no CI secrets, no GitHub Actions. Authenticate
-once with `wrangler login`, then:
+The `Index documentation` workflow on `main` stages and evaluates the docs,
+publishes the validated vectors, builds the website, deploys this Worker, and
+then publishes the site through GitHub Pages. It uses the Cloudflare credentials
+in the `docs-indexing` GitHub environment. A failed evaluation or Worker deploy
+stops the site release.
+
+For a manual recovery deploy, authenticate with `wrangler login`, then:
 
 ```bash
 npm run deploy       # wrangler deploy --env production -> mux-ai.corniedj.workers.dev
@@ -100,12 +105,12 @@ part of this Worker deployment. It is not a second always-on server. Do not
 remove the binding or migration: without it, production chat requests are
 rejected rather than silently reverting to isolate-local rate limiting.
 
-## Maintenance runbook (manual deploy - nothing is automated)
+## Maintenance runbook
 
-There are three independent kinds of change. Do the steps that match what you
-touched. The eval steps need a local dev Worker running with `--remote`. For
-staged records, pass the candidate namespace with `--var` so the Worker cannot
-read live records:
+The `main` workflow handles docs and Worker releases. Use these steps to
+reproduce a failure or recover a deployment. The eval steps need a local dev
+Worker running with `--remote`. For staged records, pass the candidate
+namespace with `--var` so the Worker cannot read live records:
 
 ```bash
 # Terminal 1 (leave running for any eval):
@@ -116,14 +121,15 @@ cd workers/mux-ai && npx wrangler dev --env development --remote \
 ### A. Docs changed (`mux-website/docs/**`)
 
 The chat answers from the Vectorize index, not the doc files, so doc edits do
-not take effect until you re-index. The Worker itself does **not** need
-redeploying for docs-only changes.
+not take effect until you re-index. The main workflow also redeploys the Worker
+after a successful index run.
 
 ```bash
 # 1. Embed and stage into a run-specific namespace.
 cd tools/docs-indexer && source .env
-export VECTORIZE_NAMESPACE="docs-candidate-$RANDOM"
-export VECTORIZE_ID_PREFIX="candidate-$RANDOM-"
+candidate_run=$RANDOM
+export VECTORIZE_NAMESPACE="docs-candidate-$candidate_run"
+export VECTORIZE_ID_PREFIX="candidate-$candidate_run-"
 export VECTORIZE_NDJSON_PATH=out/candidate-vectors.ndjson
 export VECTORIZE_MANIFEST_PATH=out/candidate-manifest.json
 npm run index
@@ -153,6 +159,8 @@ cd tools/retrieval-test && npm run eval && npm run error-eval
 
 ### B. Worker code changed (`workers/mux-ai/src/**`)
 
+The main workflow evaluates and deploys Worker changes. For manual recovery:
+
 ```bash
 cd workers/mux-ai && npm run typecheck && npm run deploy
 # then re-run both evals from Terminal 2 to confirm no regression
@@ -162,7 +170,7 @@ cd workers/mux-ai && npm run typecheck && npm run deploy
 
 ```bash
 cd mux-website && npm run typecheck && npm run lint && npm run build
-# then deploy the website by the usual manual process
+# the Deploy workflow publishes frontend-only changes from main
 ```
 
 The chat widget reads the Worker URL from `customFields.aiApiUrl` in

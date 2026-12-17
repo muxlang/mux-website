@@ -184,6 +184,10 @@ jobs:
         with:
           path: build
 
+      - name: Deploy the production assistant
+        if: success()
+        run: npm run deploy --prefix workers/mux-ai
+
   publish:
     name: Publish indexed documentation
     needs: index
