@@ -272,16 +272,24 @@ async function retrieveChunks(
   const results = queryResult.matches.map(toSearchResult);
 
   if (diagnosticCodes.size > 0 && !results.some(matchesCode)) {
-    const diagnosticMessage =
-      /error\[[EW]\d{4}\]:\s*([^\n]+)/i.exec(diagnosticCodeQuery)?.[1] ?? "";
-    const codeQuery = `Mux compiler diagnostic ${[...diagnosticCodes].join(" ")} ${diagnosticMessage} meaning and fix`;
-    const codeVector = await embedQuery(codeQuery, env);
-    const codeResult = await env.VECTORIZE.query(codeVector, {
-      topK: VECTOR_QUERY_TOP_K,
-      returnMetadata: "all",
-      ...(env.VECTORIZE_NAMESPACE ? { namespace: env.VECTORIZE_NAMESPACE } : {}),
-    });
-    results.push(...codeResult.matches.map(toSearchResult));
+    try {
+      const diagnosticMessage =
+        /error\[[EW]\d{4}\]:\s*([^\n]+)/i.exec(diagnosticCodeQuery)?.[1] ?? "";
+      const codeQuery = `Mux compiler diagnostic ${[...diagnosticCodes].join(" ")} ${diagnosticMessage} meaning and fix`;
+      const codeVector = await embedQuery(codeQuery, env);
+      const codeResult = await env.VECTORIZE.query(codeVector, {
+        topK: VECTOR_QUERY_TOP_K,
+        returnMetadata: "all",
+        ...(env.VECTORIZE_NAMESPACE ? { namespace: env.VECTORIZE_NAMESPACE } : {}),
+      });
+      results.push(...codeResult.matches.map(toSearchResult));
+    } catch (error) {
+      if (!results.some((result) => result.score >= MIN_SCORE)) throw error;
+      log({
+        event: "diagnostic_retry_error",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   const seen = new Set<string>();
