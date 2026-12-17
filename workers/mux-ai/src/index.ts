@@ -273,7 +273,7 @@ async function retrieveChunks(
 
   if (diagnosticCodes.size > 0 && !results.some(matchesCode)) {
     const diagnosticMessage =
-      diagnosticCodeQuery.match(/error\[[EW]\d{4}\]:\s*([^\n]+)/i)?.[1] ?? "";
+      /error\[[EW]\d{4}\]:\s*([^\n]+)/i.exec(diagnosticCodeQuery)?.[1] ?? "";
     const codeQuery = `Mux compiler diagnostic ${[...diagnosticCodes].join(" ")} ${diagnosticMessage} meaning and fix`;
     const codeVector = await embedQuery(codeQuery, env);
     const codeResult = await env.VECTORIZE.query(codeVector, {
