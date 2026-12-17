@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 2026-12-16
 
+### Changed
+
+- Document the date/time formats, ranges, and timezone behavior shipped with
+  the Jiff runtime in compiler v0.16.0.
+
 ### Fixed
 
 - Update the locked Vite and semver dependencies to clear the newly reported
