@@ -95,7 +95,7 @@ explicit `from_*` or `parse` function.
   `weekday`, `to_string`, `format(pattern)`, and `add_days` inspect or produce
   checked dates.
 - `datetime.Time.new()` defaults to midnight; `Time.from_parts(hour, minute,
-  second, nanosecond)` and `Time.parse(string)` preserve nanoseconds. `format`
+second, nanosecond)` and `Time.parse(string)` preserve nanoseconds. `format`
   accepts a validated caller-supplied strftime pattern.
 - `datetime.DateTime.new()` defaults to the Unix epoch; `DateTime.now()`,
   `from_timestamp(seconds, nanoseconds)`, `from_date_time`, and
