@@ -171,7 +171,6 @@ test("targetFromEnv resolves workflow paths from the npm invocation directory", 
         docPath: "/docs/reference/diagnostics/",
         title: "Diagnostics",
         section: "Language Reference",
-        codes: ["E0600", "W0303"],
         content: "Runtime failures use stable codes.",
       },
       chunk: {
