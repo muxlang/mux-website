@@ -76,6 +76,86 @@ test("production rejects valid chat requests when the durable limiter is absent"
   assert.equal(body.errorCode, "MODEL_UNAVAILABLE");
 });
 
+test("search retries by diagnostic code and keeps an exact code match below the generic score floor", async () => {
+  let queries = 0;
+  const embeddedInputs: string[] = [];
+  const searchEnv = {
+    ALLOWED_ORIGIN: "https://mux-lang.dev",
+    ENVIRONMENT: "development",
+    AI: {
+      run: async (_model: string, input: { text: string[] }) => {
+        embeddedInputs.push(input.text[0]);
+        return { data: [[0.1]] };
+      },
+    },
+    VECTORIZE: {
+      query: async () => {
+        queries++;
+        return {
+          matches:
+            queries === 1
+              ? [{ score: 0.75, metadata: { path: "/docs/reference/statements/", codes: [] } }]
+              : [
+                  {
+                    score: 0.55,
+                    metadata: {
+                      path: "/docs/reference/diagnostics/",
+                      text: "W0303: Dead assignment",
+                      codes: ["W0303"],
+                    },
+                  },
+                ],
+        };
+      },
+    },
+  } as unknown as Env;
+  const request = new Request("https://example.test/api/search", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      query: "error[W0303]: assignment to 'x' is overwritten before it is read",
+    }),
+  });
+
+  const response = await worker.fetch(request, searchEnv);
+  const body = (await response.json()) as { results: { path: string; codes: string[] }[] };
+
+  assert.equal(response.status, 200);
+  assert.equal(queries, 2);
+  assert.match(embeddedInputs[1], /W0303.*assignment to 'x' is overwritten before it is read/);
+  assert.equal(body.results[0].path, "/docs/reference/diagnostics/");
+  assert.deepEqual(body.results[0].codes, ["W0303"]);
+});
+
+test("search keeps useful first results when the diagnostic retry fails", async () => {
+  let queries = 0;
+  const searchEnv = {
+    ALLOWED_ORIGIN: "https://mux-lang.dev",
+    ENVIRONMENT: "development",
+    AI: { run: async () => ({ data: [[0.1]] }) },
+    VECTORIZE: {
+      query: async () => {
+        if (++queries === 2) throw new Error("retry unavailable");
+        return {
+          matches: [{ score: 0.75, metadata: { path: "/docs/reference/statements/", codes: [] } }],
+        };
+      },
+    },
+  } as unknown as Env;
+  const request = new Request("https://example.test/api/search", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query: "What does warning W0303 mean?" }),
+  });
+
+  const response = await worker.fetch(request, searchEnv);
+  const body = (await response.json()) as { results: { path: string }[] };
+
+  assert.equal(response.status, 200);
+  assert.equal(queries, 2);
+  assert.equal(body.results[0].path, "/docs/reference/statements/");
+});
+
 test("durable limiter admits a request then applies the cooldown", async () => {
   const values = new Map<string, number>();
   const state = {

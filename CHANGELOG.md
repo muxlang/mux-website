@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Split long documentation tables into searchable chunks so diagnostic codes
   near the end of the registry can be found by the assistant.
+- Retry diagnostic searches with the code and message when a pasted compiler
+  error has no exact code match in the first search.
 
 ## 2026-12-16
 

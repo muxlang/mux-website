@@ -13,6 +13,7 @@ type LogEvent =
   | { event: "retrieval_result"; chunk_count: number; top_score: number; query_length: number }
   | { event: "no_results"; query_length: number }
   | { event: "retrieval_error"; message: string }
+  | { event: "diagnostic_retry_error"; message: string }
   | { event: "generation_error"; message: string }
   | { event: "chat_response"; latency_ms: number; chunk_count: number; source_count: number }
   | { event: "search_request"; query_length: number }

@@ -106,6 +106,18 @@ jobs:
           SEARCH_URL=http://localhost:8787 npm run eval --prefix tools/retrieval-test 2>&1 | tee /tmp/mux-retrieval-eval.log
           WORKER_URL=http://localhost:8787 npm run error-eval --prefix tools/retrieval-test 2>&1 | tee /tmp/mux-error-eval.log
 
+      - name: Save failed evaluation logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-index-evaluation-${{ github.run_id }}
+          path: |
+            /tmp/mux-ai-worker.log
+            /tmp/mux-retrieval-eval.log
+            /tmp/mux-error-eval.log
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Publish the validated candidate vectors
         env:
           VECTORIZE_NAMESPACE: ${{ env.CANDIDATE_NAMESPACE }}

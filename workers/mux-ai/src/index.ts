@@ -245,6 +245,7 @@ async function retrieveChunks(
   env: Env,
   diagnosticCodeQuery = query,
 ): Promise<SearchResult[]> {
+  const diagnosticCodes = new Set(diagnosticCodeQuery.toUpperCase().match(/\b[EW]\d{4}\b/g) ?? []);
   const vector = await embedQuery(query, env);
   const queryResult = await env.VECTORIZE.query(vector, {
     topK: VECTOR_QUERY_TOP_K,
@@ -252,31 +253,61 @@ async function retrieveChunks(
     ...(env.VECTORIZE_NAMESPACE ? { namespace: env.VECTORIZE_NAMESPACE } : {}),
   });
 
-  const diagnosticCodes = new Set(diagnosticCodeQuery.toUpperCase().match(/\b[EW]\d{4}\b/g) ?? []);
+  const toSearchResult = (match: (typeof queryResult.matches)[number]): SearchResult => {
+    const meta = match.metadata as Record<string, unknown> | undefined;
+    return {
+      title: typeof meta?.title === "string" ? meta.title : "",
+      path: typeof meta?.path === "string" ? meta.path : "",
+      section: typeof meta?.section === "string" ? meta.section : "",
+      heading: typeof meta?.heading === "string" ? meta.heading : null,
+      text: typeof meta?.text === "string" ? meta.text : "",
+      score: match.score,
+      codes: Array.isArray(meta?.codes)
+        ? meta.codes.filter((code): code is string => typeof code === "string")
+        : [],
+    };
+  };
+  const matchesCode = (result: SearchResult): boolean =>
+    result.codes.some((code) => diagnosticCodes.has(code));
+  const results = queryResult.matches.map(toSearchResult);
 
-  return queryResult.matches
-    .filter((match) => match.score >= MIN_SCORE)
-    .map((match) => {
-      const meta = match.metadata as Record<string, unknown> | undefined;
-      return {
-        title: typeof meta?.title === "string" ? meta.title : "",
-        path: typeof meta?.path === "string" ? meta.path : "",
-        section: typeof meta?.section === "string" ? meta.section : "",
-        heading: typeof meta?.heading === "string" ? meta.heading : null,
-        text: typeof meta?.text === "string" ? meta.text : "",
-        score: match.score,
-        codes: Array.isArray(meta?.codes)
-          ? meta.codes.filter((code): code is string => typeof code === "string")
-          : [],
-      };
-    })
+  if (diagnosticCodes.size > 0 && !results.some(matchesCode)) {
+    try {
+      const diagnosticMessage =
+        /error\[[EW]\d{4}\]:\s*([^\n]+)/i.exec(diagnosticCodeQuery)?.[1] ?? "";
+      const codeQuery = `Mux compiler diagnostic ${[...diagnosticCodes].join(" ")} ${diagnosticMessage} meaning and fix`;
+      const codeVector = await embedQuery(codeQuery, env);
+      const codeResult = await env.VECTORIZE.query(codeVector, {
+        topK: VECTOR_QUERY_TOP_K,
+        returnMetadata: "all",
+        ...(env.VECTORIZE_NAMESPACE ? { namespace: env.VECTORIZE_NAMESPACE } : {}),
+      });
+      results.push(...codeResult.matches.map(toSearchResult));
+    } catch (error) {
+      if (!results.some((result) => result.score >= MIN_SCORE)) throw error;
+      log({
+        event: "diagnostic_retry_error",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  const seen = new Set<string>();
+  return results
+    .filter((result) => result.score >= MIN_SCORE || matchesCode(result))
     .sort((left, right) => {
-      const leftMatchesCode = left.codes.some((code) => diagnosticCodes.has(code));
-      const rightMatchesCode = right.codes.some((code) => diagnosticCodes.has(code));
+      const leftMatchesCode = matchesCode(left);
+      const rightMatchesCode = matchesCode(right);
       if (leftMatchesCode !== rightMatchesCode) {
         return leftMatchesCode ? -1 : 1;
       }
       return right.score - left.score;
+    })
+    .filter((result) => {
+      const key = `${result.path}\n${result.text}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     })
     .slice(0, TOP_K);
 }
