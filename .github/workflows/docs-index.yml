@@ -14,6 +14,7 @@ on:
       - "workers/mux-ai/src/**"
       - "workers/mux-ai/package.json"
       - "workers/mux-ai/package-lock.json"
+      - "workers/mux-ai/wrangler.toml"
       - ".github/workflows/docs-index.yml"
   workflow_dispatch:
 
